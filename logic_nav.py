@@ -55,19 +55,21 @@ class Action:
         return self.name
 
 class Loc:
-    def __init__(self, image, name=None, order=None):
+    def __init__(self, image, name=None, order=None, absent=False):
         images = image if isinstance(image, list) else [image]
         self.images = [get_image(img, name) for img in images]
         self.image = self.images[0]
         self.name = name or str(self.image)
         self.order = order
+        # absent=True: this loc is identified by none of its images being on screen
+        self.absent = absent
         self.actions = []
         self.checks = []
         Locs.append(self)
 
     def find(self):
-        for image in self.images:
-            if image.find(): return True
+        seen = any(image.find() for image in self.images)
+        return not seen if self.absent else seen
 
     def add_action(self, fn, dest, name=None, waypoint=True):
         action = Action(fn, dest, name=name, waypoint=waypoint)
@@ -224,6 +226,33 @@ def wait_for(loc, timeout=2.0, interval=0.2):
         time.sleep(interval)
     return False
 
+def detect_loc():
+    # One look at the screen: update _current_loc if a Loc matches, else leave
+    # it alone. Unlike current_loc() it never clicks, sleeps or retries.
+    global _current_loc
+    for loc in Locs:
+        if loc.find():
+            _current_loc = _disambiguate(loc, _current_loc)
+            print(f"Location: {_current_loc}")
+            return _current_loc
+    print("Location: no loc matched the screen")
+    return None
+
+def run_action(action):
+    # Run one path step directly (as go() does for each step), then confirm
+    # where we ended up. Falls back to a single detect_loc() rather than
+    # current_loc()'s retry loop if the expected destination doesn't appear.
+    global _current_loc
+    print(f"Running path: {action} -> {', '.join(str(d) for d in action.dests)}")
+    action()
+    if not action.dests:
+        return detect_loc()
+    _current_loc = action.dests[0]
+    time.sleep(0.3)
+    if wait_for(_current_loc):
+        return _current_loc
+    return detect_loc()
+
 def current_loc():
     global _current_loc
     if _current_loc and _current_loc.find():
@@ -241,10 +270,17 @@ def current_loc():
                 # print(f"Current loc (expected {_current_loc} got {loc})")
                 _current_loc = loc
                 return loc
-        pause = pauses[count]
+        # A popup may have appeared since (e.g. after clicking Reload, the game
+        # reloads and then shows news/offers), so keep clearing known ones.
+        check_autos()
+        pause = pauses[min(count, len(pauses) - 1)]
         if pause > 1:
             print("Lost. Sleeping: ", pause)
-            clash_icon.click()
+            # Only bring the emulator forward when it isn't already in front:
+            # clicking the taskbar icon of the active window minimises it, which
+            # hid the game while waiting, so it idled out and showed Reload again.
+            if not anchor.find():
+                clash_icon.click()
         wait(pause, show_dur=pause>1)
         count += 1
 

@@ -1,1 +1,5 @@
 images/read/fails/
+remote.json
+.venv/
+__pycache__/
+*.pyc

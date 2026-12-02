@@ -19,9 +19,50 @@ CURRENT_ACCOUNT_FILE = os.path.join(BASE_DIR, 'current_account.json')
 def pct(value, maximum):
     return f"{value / maximum:.0%}" if value is not None and maximum else ""
 
-def status_by_next_build():
+def bases_by_next_build():
     bases = [(account, x) for account in Accounts for x in [0, 1]]
     bases.sort(key=lambda b: b[0].next_build_time[b[1]] or datetime.min)
+    return bases
+
+def status_lines():
+    # Same lines status_by_next_build prints, without printing or writing the file.
+    # A base whose data hasn't been read yet can't format, so it shows a placeholder.
+    lines = []
+    for account, x in bases_by_next_build():
+        try:
+            lines.append(account.status_line(x))
+        except Exception:
+            lines.append(f"{account.name + '_' + str(x + 1):<10} | not read yet")
+    return lines
+
+def _iso(when):
+    # Local time with its UTC offset, so the browser can show "in 2h 5m" itself
+    return when.astimezone().isoformat(timespec='seconds') if when else None
+
+def status_rows():
+    # The same data as status_lines, as fields rather than formatted text, for
+    # the website's status table. Times are ISO strings (None = unknown); the
+    # resource figures are fractions of capacity (None = not read yet).
+    rows = []
+    for account, x in bases_by_next_build():
+        row = {'account': account.name, 'base': x + 1,
+               'build': _iso(account.next_build_time[x]),
+               'research': _iso(account.next_research_time[x]),
+               'gold': None, 'elixir': None, 'dark': None, 'overall': None, 'next': None,
+               'war_attack_needed': bool(getattr(account, 'war_attack_needed', False))}
+        try:
+            row['next'] = (account.get_build_string(x) or '').strip() or None
+            if account.gold_max[x]:
+                row.update(gold=account.gold_pc(x), elixir=account.elixir_pc(x),
+                           overall=account.resource_pc(x))
+                if x == 0: row['dark'] = account.dark_pc(x)  # builder base has no dark elixir
+        except Exception:
+            pass  # not read yet: leave as None
+        rows.append(row)
+    return rows
+
+def status_by_next_build(resource_limit = 0.9):
+    bases = bases_by_next_build()
     first_low = (None, None)
     text_for_file = f"{datetime.now().strftime('%b %d, %I:%M%p')}\n\n"
     for account, x in bases:
@@ -29,13 +70,27 @@ def status_by_next_build():
         text_for_file += text + "\n"
         print(text)
         resource_pc = account.resource_pc(x)
-        if first_low[0] is None and resource_pc < .9:
+        if first_low[0] is None and resource_pc < resource_limit:
             first_low = (account, x + 1)
     text_for_file += "\n"
     for warning in warnings:
         text_for_file += warning.text + "\n"
     write_to_file(text_for_file)
+    import remote
+    remote.report(activity="Status check", force=True)
     return first_low
+
+def minutes_to_next_build():
+    """Minutes until the earliest builder finishes, across every account and
+    base. Unknown times (None — couldn't be read) are ignored; "Ready" is
+    stored as now, so it counts as 0. Returns None if no time is known."""
+    times = [account.next_build_time[x] for account in Accounts for x in [0, 1]]
+    times = [t for t in times if t is not None]
+    if not times:
+        return None
+    now = datetime.now()
+    soonest = min(times)
+    return max(0, int((soonest - now).total_seconds() // 60))
 
 def _load_persisted_account():
     if not os.path.exists(CURRENT_ACCOUNT_FILE):
@@ -92,6 +147,7 @@ class Account:
         self.build_b_list_orig = []
         self.build_b_list = []
         self.build_string = []
+        self.war_attack_needed = False
         Accounts.append(self)
 
     def __str__(self):
@@ -103,7 +159,7 @@ class Account:
         elif x == 1: b_list = self.build_b_list
         else: return
         if b_list:
-            build_item = f"   Next build: {self.build_list[0]}"
+            build_item = f" {b_list[0]}"
         return build_item
 
     def read_resources(self, base_no):
@@ -121,7 +177,7 @@ class Account:
     def sufficient_resources(self, base):
         self.read_resources(base)
         try:
-            result = self.resource_pc(base) > 0.95
+            result = self.resource_pc(base) > 0.85
             if result:
                 print(f"Sufficient resources ({self.resource_string(base)})")
             return result
@@ -146,7 +202,7 @@ class Account:
     def resource_pc(self, x):
         count = 3
         if x == 1: count = 2
-        return (self.gold_pc(x) + self.elixir_pc(x) + self.dark_pc(x)) / count
+        return (min(self.gold_pc(x),1) + min(self.elixir_pc(x),1) + min(self.dark_pc(x),1)) / count
 
     def resource_string(self, x):
         return f"{self.gold_pc(x):>4.0%} {self.elixir_pc(x):>4.0%} {self.dark_pc(x):>4.0%} {self.resource_pc(x):>4.0%} "
@@ -155,13 +211,31 @@ class Account:
         return f"{self.dark[x]:,}"
 
     def status_line(self, x):
-        build_time = friendly_time_from_now(self.next_build_time[x]) or "Ready"
-        research_time = friendly_time_from_now(self.next_research_time[x]) or "Ready"
-        return f"{self.name + '_' + str(x + 1):<10} | {build_time:<15} | {research_time:<15} | {self.resource_string(x)} | {self.build_string[x]} | {self.get_build_string(x)}"
+        build_time = time_display(self.next_build_time[x])
+        research_time = time_display(self.next_research_time[x])
+        return f"{self.name + '_' + str(x + 1):<8} | {build_time:<12} | {research_time:<12} | {self.resource_string(x)}|{self.get_build_string(x)}"
 
     def status(self):
         for x in [0,1]:
             print(self.status_line(x))
+
+    def read_status(self):
+        # The read-only part of status_cycle for one account: build/research
+        # times and resources for both bases. No building, no resource collection.
+        self.switch()
+        for base_no in [0, 1]:
+            build_time, research_time = read_time_2(base_no)
+            self.next_build_time[base_no] = builder_time(build_time)
+            self.next_research_time[base_no] = builder_time(research_time)
+            self.read_resources(base_no)
+        self.status()
+
+    def set_war_attack_needed(self):
+        go(home)
+        if attack_needed.find():
+            self.war_attack_needed = True
+        else:
+            self.war_attack_needed = False
 
     def switch(self):
         global _current_account
@@ -185,48 +259,44 @@ class Account:
         _save_persisted_account(self)
 
     def set_build_list(self, build_list):
-        self.build_list_orig = self.get_build_list(build_list)
-        self.build_list = self.build_list_orig.copy()
+        self.build_list_orig = build_list
+        self.build_list = build_list.copy()
 
     def set_build_b_list(self, build_list):
-        self.build_b_list_orig = self.get_build_list(build_list)
-        self.build_b_list = self.build_b_list_orig.copy()
+        self.build_b_list_orig = build_list
+        self.build_b_list = build_list.copy()
 
-    def get_build_list(self, build_list):
-        unwanted = []
-        for building_name in build_list:
-            image = get_building(building_name)
-            if not image and building_name not in ["wall_g", "wall_e"]:
-                print("Not found:", building_name)
-                unwanted.append(building_name)
-        result = [s for s in build_list if s not in unwanted]
-        return result
-
-    def build(self): self.build_base(1)
-    def build_b(self): self.build_base(2)
-    def build_base(self, base):
-        if len(self.build_list_orig) > 0 and len(self.build_list) == 0: self.build_list = self.build_list_orig.copy()
-        if len(self.build_b_list_orig) > 0 and len(self.build_b_list) == 0: self.build_b_list = self.build_b_list_orig.copy()
-
-        if base == 1:
-            self.build_walls()
+    def build(self): return self.build_base(0)
+    def build_b(self): return self.build_base(1)
+    def build_base(self, base_no):
+        if base_no == 0:
+            # self.build_walls()
             list_to_use = self.build_list
-            base_to_use = home
-        else:
+            base = home
+        elif base_no == 1:
             list_to_use = self.build_b_list
-            base_to_use = home_1
+            base = home_1
+        else:
+            return
 
+        self.switch()
+        go(base)
+        can_build = can_build_2(base)[0]
+        if not can_build:
+            return
+        # print("List to use:", list_to_use, base)
         if not list_to_use: return
         build_item = list_to_use[0]
         print("Build:", build_item)
 
-        self.switch()
-        go(base_to_use)
-        if click_building(build_item, base):
+        if click_building(build_item, base_no):
             confirm(build_item)
         else:
             print("Build: couldn't find:", build_item)
         list_to_use.pop(0)
+        if not list_to_use:
+            list_to_use.extend(self.build_list_orig if base_no == 0 else self.build_b_list_orig)
+        return True
 
     def build_walls(self):
         if not self.walls: return
@@ -278,7 +348,9 @@ class Account:
         if self.sufficient_resources(0): return
         # print(f"Attack (start): {self.resource_string(0)}")
         if self.start_attack():
+            import remote
             for x in range(count):
+                remote.report(activity=f"Attacking (home) {x + 1}/{count}", force=True)
                 self.attack_single()
                 # print(f"Goblin run: {x + 1} ({time.time() - start_time:.0f}s): {self.gold[0]:,}")
                 if self.sufficient_resources(0):
@@ -294,15 +366,23 @@ class Account:
         read_enemy_gold = Read("enemy_gold", template_dir="resources", anchor=anchor, region=(16, 92, 120, 25), confidence=0.72, fixed_region=True, black_and_white=True)
         resource = read_enemy_gold(as_int=True)
         # print("Resource:", resource)
-        # None = unreadable — treat it as not worth attacking and skip.
+        # None = unreadable — skip it, but after 5 unreadable bases give up
+        # on reading and attack whatever base is currently showing.
+        max_unreadable = 5
+        unreadable = 1 if resource is None else 0
         while resource is None or resource < resource_limit:
+            if unreadable >= max_unreadable:
+                print(f"Attack: couldn't read gold on {unreadable} bases, attacking current base")
+                break
             attack_next.click()
             time.sleep(0.5)
             attack_next.wait()
             resource = read_enemy_gold(as_int=True)
+            if resource is None:
+                unreadable += 1
             # print("Resource:", resource, resource_limit)
             resource_limit -= 50000
-        for troop in [bomber, super_goblin]:
+        for troop in [bomber, super_goblin, super_pekka]:
             troop.click()
             lines = [
                 [(64, 352), (471, 49)],
@@ -341,9 +421,10 @@ class Account:
     def finish_attack(self):
         back_home = False
         while not back_home:
-            for x in [surrender, attack_end_battle, surrender_okay, return_home, ]:
-                x.click()
-                time.sleep(0.2)
+            for x in [surrender, attack_end_battle, surrender_okay, return_home, pancakes, continue_image]:
+                if x.find():
+                    x.click()
+                    time.sleep(0.2)
             if home.find():
                 back_home = True
             else:
@@ -352,14 +433,55 @@ class Account:
     def attack_builder_5(self):
         self.switch()
         print(f"Builder attack: 0 ({self.resource_string(1)})")
+        import remote
         for x in range(10):
             if self.sufficient_resources(1): return
             print(f"Builder attack: {x + 1} ({self.resource_string(1)})")
+            remote.report(activity=f"Attacking (builder) {x + 1}/10", force=True)
             self.attack_builder()
         self.collect_builder_elixir()
 
     def attack_builder(self):
         go(attack_b_2)
+        self.attack_builder_deploy()
+
+        # Wait
+        next_base = False
+        while not next_base:
+            for x in [machine_activate, chopper_activate, one_times]:
+                if x.find(): x.click()
+            if reload_image.find():
+                wait(5)
+                reload_image.click()
+                return
+            if attack_b_finish_2.find():
+                go(home_1)
+                return
+            if home_1.find():
+                return
+            if battle_begins_in.find():
+                next_base = True
+            time.sleep(0.5)
+
+        self.attack_builder_deploy(base=2)
+
+        # Wait
+        finished = False
+        while not finished:
+            for x in [machine_activate, chopper_activate, one_times]:
+                if x.find(): x.click()
+            if reload_image.find():
+                wait(5)
+                reload_image.click()
+                return
+            if attack_b_finish_2.find():
+                go(home_1)
+                return
+            if home_1.find():
+                return
+            time.sleep(0.5)
+
+    def attack_builder_deploy(self, activate = False, base = 1):
         deploy_spots = [(1100, 330), (20, 330), (20, 400)]
         deployed = False
         deploy_x, deploy_y = None, None
@@ -377,29 +499,26 @@ class Account:
                 deploy_y = y
 
         # Deploy others
-        click_at(230, 650)
-        for x in range(1, 7):
-            click_at(deploy_x, deploy_y)
+        if base == 1:
+            click_at(230, 650)
+            for x in range(1, 7):
+                click_at(deploy_x, deploy_y)
+        else:
+            if not deploy_x or deploy_y:
+                deploy_x, deploy_y = deploy_spots[0]
+            for x in range(0, 8):
+                click_at(230 + x * 80, 650)
+                click_at(deploy_x, deploy_y)
+                # print("Attack builder deploy:", deploy_x, deploy_y)
 
         # Activate
-        for x in range(0, 7):
+        if activate:
+            for x in range(0, 7):
+                time.sleep(2)
+                click_at(230 + x * 85, 650)
             time.sleep(2)
-            click_at(230 + x * 85, 650)
-        time.sleep(2)
-        click_at(155, 650)
+            click_at(155, 650)
 
-        # Finish
-        finished = False
-        time_at_start = time.time()
-        deadline = time_at_start + 30
-
-        while not finished:
-            if time.time() > deadline or two_stars.find(
-                    confidence=0.85) or attack_b_finish_1.find() or attack_b_finish_2.find():
-                go(home_1)
-                finished = True
-            if home_1.find(): finished = True
-            time.sleep(0.5)
 
     def collect_builder_elixir(self):
         move(300, -300)
@@ -420,7 +539,7 @@ class Account:
                 time.sleep(0.5)
                 for z in range(4):
                     if donation_resource.find():
-                        for x in [log_thrower, dragon, baby_dragon, electro, balloon, rocket_balloon, dragon_rider, healer, super_barb, wizard, archer, miner, rage, minion, lightning, freeze, invisibility, poison, ice_golam, stone_slammer, blimp, wall_wrecker, bowler, goblin, headhunter, bat, barb, giant, bomber]:
+                        for x in [log_thrower, dragon, baby_dragon, electro, balloon, rocket_balloon, dragon_rider, healer, root_rider, super_barb, wizard, archer, miner, rage, minion, lightning, freeze, haste, invisibility, overgrowth, poison, ice_golam, stone_slammer, blimp, wall_wrecker, bowler, goblin, headhunter, bat, barb, giant, bomber]:
                             x.donate_click()
                             # time.sleep(1.5)
                     if z < 3 and donation_resource.find():
@@ -462,3 +581,73 @@ def get_current_account(force=False):
             return account
     return None
 
+def can_build_2(base):
+    go(base)
+    count_string = Read("builder_count", anchor=anchor, region=(1065, 544, 100, 42), confidence=0.85, fixed_region=True)()
+    icon_string = Read("builder_icon", anchor=anchor, region=(1065, 544, 100, 42), confidence=0.92, fixed_region=True)()
+    # print("Can build 2:", count_string, icon_string)
+    if not count_string or not icon_string: return False, False
+    can_build, can_research = False, False
+    if count_string[0] != "0" and icon_string[0] != "g":
+        can_build = "Ready"
+        # Logged so a false "Ready" can be traced to a misread builder count/icon
+        print(f"can_build_2 ({base}): builder free — count={count_string!r} icon={icon_string!r}")
+    # A short (partly misread) count can't say whether the lab is free; leave it
+    # False so read_time_2 reads the lab panel instead.
+    if len(count_string) >= 4 and count_string[2] == "1" and count_string[3] == "1": can_research = "Ready"
+    return can_build, can_research
+
+def builder_time(text):
+    # A read_time_2 result -> datetime. "Ready" (a builder is free) is now; an
+    # unreadable time is None, which status lines show as "Unknown" instead of
+    # the old behaviour of treating it as "Ready".
+    if text == "Ready":
+        return datetime.now()
+    when = time_from_now(text)
+    if when is None and text and 'd' in text.lower():
+        # Days are often misread (e.g. just 'd'), but anything in days is over
+        # 24 hours away, which is far enough that the exact value doesn't matter.
+        return datetime.now() + timedelta(hours=24)
+    if when is None and text:
+        print(f"builder_time: couldn't parse {text!r}")
+    return when
+
+def time_display(when):
+    if when is None:
+        return "Unknown"
+    if when <= datetime.now():
+        return "Ready"
+    return friendly_time_from_now(when)
+
+def read_time_2(base_no):
+    if base_no == 0:
+        base = home
+        panel_1 = build_panel
+        panel_2 = lab_panel
+    else:
+        base = home_1
+        panel_1 = build_panel_1
+        panel_2 = lab_panel_1
+
+    build_time, research_time = can_build_2(base)
+    if not build_time:
+        go(panel_1)
+        time.sleep(0.2)
+        build_time = _read_panel_time()
+    if not research_time:
+        go(panel_2)
+        time.sleep(0.2)
+        research_time = _read_panel_time()
+    go(base)
+    return build_time, research_time
+
+def _read_panel_time():
+    reader = Read("builder_time", anchor=anchor, region=(1100, 77, 60, 25), confidence=0.75, fixed_region=True, black_and_white=True)
+    text = reader()
+    # Read only saves a crop when nothing matches; also save one when the
+    # characters it did find don't make a valid time (e.g. just 'd').
+    # Unparseable day readings are fine — builder_time treats them as 24 hours.
+    if text and time_to_seconds(text) is None and 'd' not in text.lower():
+        print(f"builder_time: read {text!r}, saved crop to images/read/fails")
+        reader._save_failure()
+    return text

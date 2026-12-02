@@ -22,6 +22,13 @@ def go_to_main():
         time.sleep(0.3)
         if boat_back.find():
             boat_back.click()
+            return
+    move(250, 250)
+    for x in range(3):
+        move(200, -120)
+        time.sleep(0.3)
+        if boat_back.find():
+            boat_back.click()
             break
 
 def go_to_challenge():
@@ -34,11 +41,55 @@ def go_to_challenge():
     if caravan.find():
         caravan.click()
 
+def clash_open():
+    if clash_icon.find(): return
+    for x in [google_icon, google_clash, google_play]:
+        found, count = False, 0
+        while not found and count < 50:
+            count += 1
+            print("Count: ", count)
+            if x.find():
+                x.click()
+                found = True
+        if not found:
+            print(f"{x} not found")
+            return
+        time.sleep(1)
+    found, count = True, 0
+    while count < 120:
+        print("Waiting: ", count)
+        for x in [home, home_1]:
+            if x.find():
+                print("Made it")
+                return
+        if open_okay.find():
+            open_okay.click()
+        time.sleep(0.5)
+        count += 1
+
+def clash_close():
+    if not anchor.find():
+        clash_icon.click()
+        time.sleep(0.3)
+    click_at(1160,0)
+    if google_icon_1.find():
+        google_icon_1.click()
+        time.sleep(0.3)
+        google_close.click()
+
 
 
 # ---- Locations ----
+# Not open
+not_open_1 = Loc(clash_icon, name="not_open", order=7, absent=True)
+not_open_2 = Loc(google_clash, name="not_open_2", order=6)
+not_open_3 = Loc(google_play, name="not_open_3", order=5)
+
+path(not_open_1, not_open_2, google_icon.click)
+path(not_open_2, not_open_3, google_clash.click)
+
 # Pycharm
-pycharm = Loc(pycharm_tools, name="Pycharm", order=6)
+pycharm = Loc(pycharm_tools, name="Pycharm", order=8)
 logic_nav._current_loc = pycharm
 
 # Attack
@@ -48,11 +99,12 @@ attack_3 = Loc(attack_next, order=3)
 
 # Home
 home = Loc(home_icon, name='home', order=4)
-chat = Loc(challenge_button, name="Chat", order=3)
+chat = Loc([challenge_button, clan_message], name="Chat", order=3)
 build_panel = Loc(buildings_and_heroes, name="build_panel", order=3)
 lab_panel = Loc(army_upgrades, name="lab_panel", order=3)
 settings = Loc("settings", name="settings", order=3)
 switch_panel = Loc('switch_panel', name="settings", order=3)
+my_profile = Loc(my_profile_on, name="my_profile", order=3)
 
 # Builder base
 home_1 = Loc(home_1_icon, name="builder_base", order=4)
@@ -66,11 +118,21 @@ attack_b_finish_1 = Loc(attack_b_okay, order=3)
 attack_b_finish_2 = Loc(attack_b_return_home, order=3)
 saved_recipe = Loc(army_1, order=3)
 
+# Challenges
 challenges = Loc(games, order=3)
+
+# Pancakes
+l_claim_reward = Loc(claim_reward, order=3)
+l_pancakes = Loc(pancakes, name="l_pancakes", order=3)
+l_box_room = Loc(box_room, name="l_box_room", order=3)
+l_continue = Loc(continue_image, name="l_continue", order=2)
 
 Locs = sort_locs()
 
 # ---- Paths ----
+
+path(not_open_3, home, google_play.click, clash_close)
+
 path(pycharm, home, clash_icon.click)
 
 # Home
@@ -83,6 +145,7 @@ path(lab_panel_1, home_1, build_panel_close.click)
 
 path(home, settings, lambda: click_at(25, 85), settings_close.click, name="settings_button")
 path(settings, switch_panel, switch_button.click, switch_button.click)
+path(my_profile, settings, settings_off.click)
 path(home, home_1, go_builder_base, go_to_main)
 path(home_1, build_panel_1, build_image.click, build_panel_close.click)
 
@@ -103,7 +166,15 @@ path(attack_b_finish_1, attack_b_finish_2, attack_b_okay.click)
 path(attack_b_finish_2, home_1, attack_b_return_home.click)
 
 # Games
-path(home, challenges, go_to_challenge, caravan_close)
+path(home, challenges, go_to_challenge, caravan_close.click)
+
+# Prizes
+path(l_claim_reward, l_box_room, claim_reward.click)
+path(l_pancakes, l_continue, pancakes.click)
+path(l_box_room, l_continue, box_room.click)
+path(l_continue, home, continue_image.click)
+
+
 
 # go(challenges)
 # go(home)

@@ -73,24 +73,103 @@ def drag(start, end, dur=0.3):
     pyautogui.moveTo(*start)
     pyautogui.dragTo(*end, duration=dur, button='left')
 
-
 def screenshot_region(position, width, height):
     import numpy as np
     x, y = position
     img = pyautogui.screenshot(region=(x, y, width, height))
     return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
 
-def wait(minutes, show_dur=True):
+KEEP_AWAKE_INTERVAL = 5 * 60  # seconds between mouse nudges during wait()
+_last_nudge = 0.0
+
+def keep_awake():
+    """Nudge the mouse a pixel and back, so Windows doesn't count the laptop
+    as idle and sleep/lock it (screenshots fail while the desktop is gone).
+    Also tells Windows directly that the system and display are in use."""
+    global _last_nudge
+    if time.time() - _last_nudge < KEEP_AWAKE_INTERVAL:
+        return
+    _last_nudge = time.time()
+    try:
+        x, y = pyautogui.position()
+        pyautogui.moveTo(x + 15 if x < pyautogui.size()[0] - 15 else x - 1000, y)
+        # pyautogui.moveTo(x, y)
+    except Exception as e:
+        print(f"\nkeep_awake: couldn't move the mouse: {e}")
+    try:
+        import ctypes
+        # ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED: resets the sleep and screen-off timers
+        ctypes.windll.kernel32.SetThreadExecutionState(0x00000001 | 0x00000002)
+    except Exception:
+        pass
+
+_extra_wait = 0  # minutes added by the website's Wait button, not yet waited
+
+def add_wait(minutes):
+    """Wait button: an idle wait() that's running gets this much longer;
+    otherwise the bot waits this long at its next pause between jobs."""
+    global _extra_wait
+    _extra_wait += minutes
+
+def take_extra_wait():
+    global _extra_wait
+    extra, _extra_wait = _extra_wait, 0
+    return extra
+
+def wait(minutes, show_dur=True, controls=None, commands=False):
+    # controls: show the control panel while waiting (defaults to show_dur, so
+    # the short silent waits in current_loc don't flash a window up).
+    # commands: run actions queued on the website. Only for idle waits (main
+    # loop) — other waits happen part-way through a job (mid-attack, lost
+    # recovery), where starting something else would break that job.
+    if controls is None: controls = show_dur
+    panel = None
+    if controls:
+        from control_panel import open_panel
+        panel = open_panel(minutes)
     start = datetime.now()
     end = start + timedelta(minutes=minutes)
-    while datetime.now() < end:
-        m = (datetime.now() - start).seconds
-        if show_dur:
-            sys.stdout.write(f"\rWaiting {m/60:.1f} / {minutes} minutes ({m/60/minutes:.0%})")
-            sys.stdout.flush()
-        time.sleep(10)
+    progress = ""
+    try:
+        last_print = None
+        while datetime.now() < end:
+            keep_awake()
+            m = (datetime.now() - start).seconds
+            if show_dur and m // 10 != last_print:
+                last_print = m // 10
+                progress = f"Waiting {m/60:.1f} / {minutes} minutes ({m/60/minutes:.0%})"
+                sys.stdout.write(f"\r{progress}")
+                sys.stdout.flush()
+            if show_dur:
+                # Status report (throttled to once a minute) and commands queued on
+                # the website. All no-ops if remote.json isn't configured.
+                import remote
+                remote.report(activity=progress or f"Waiting {minutes} minutes")
+            if commands:
+                import remote
+                remote.poll_commands()
+                remote.run_next_command(runner=panel.run_action if panel else None)
+                extra = take_extra_wait()
+                if extra:
+                    minutes += extra
+                    end += timedelta(minutes=extra)
+                    last_print = None  # show the new total straight away
+                    print(f"\nWait extended by {extra} minutes (now {minutes} minutes)")
+            if panel:
+                panel.set_status(progress or f"Waiting {minutes} minutes")
+                panel.run_pending()
+                panel.update()
+                time.sleep(0.1)
+            else:
+                time.sleep(10)
+    finally:
+        if panel:
+            from control_panel import close_panel
+            close_panel(panel)
 
-    print()  # move to next line after finishing
+    if show_dur:
+        # Overwrite the progress line, padding to blank out any leftover characters
+        print(f"\r{f'Waited {minutes} minutes':<{len(progress)}}")
 
 def mouse_tracker():
     # Imported lazily to avoid a circular import (image.py -> logic_image.py -> utilities.py).
@@ -208,3 +287,7 @@ STATUS_FILE = r'C:\Users\darre\OneDrive\Game\Clash\status.txt'
 def write_to_file(text):
     with open(STATUS_FILE, 'w', encoding='utf-8') as f:
         f.write(text)
+
+def build_image_paths(names, directory='images/build', ext='.jpg'):
+    """['cannon', 'archer'] -> ['build/cannon.jpg', 'build/archer.jpg']"""
+    return [f"{directory}/{name}{ext}" for name in names]

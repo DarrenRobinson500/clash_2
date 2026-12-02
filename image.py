@@ -9,7 +9,7 @@ switch_sinner = Image('images/accounts/switch_sinner.jpg')
 switch_daz = Image('images/accounts/switch_daz.jpg')
 switch_ragnar = Image('images/accounts/switch_ragnar.jpg')
 
-home_icon = Image(['images/nav/home/home_icon_10.jpg', 'images/nav/home/home_icon_11.jpg', 'images/nav/home/home_icon_12.jpg', 'images/nav/home/home_icon_16.jpg'])
+home_icon = Image(['images/nav/home/home_icon_10.jpg', 'images/nav/home/home_icon_11.jpg', 'images/nav/home/home_icon_12.jpg', 'images/nav/home/home_icon_13.jpg', 'images/nav/home/home_icon_16.jpg'])
 home_1_icon = Image(['images/nav/home/home_1_icon_9.jpg', 'images/nav/home/home_1_icon_10.jpg'])
 
 # Pycharm
@@ -17,8 +17,17 @@ pycharm_tools = Image('images/nav/global/pycharm_tools.jpg')
 anchor = Image('images/nav/global/anchor.jpg')
 clash_icon = Image(['images/nav/global/clash_icon.jpg', 'images/nav/global/clash_icon_2.jpg'])
 
+# Open and close
+google_icon = Image('images/nav/open/google_icon.jpg')
+google_icon_1 = Image('images/nav/open/google_icon_1.jpg')
+google_clash = Image('images/nav/open/google_clash.jpg')
+google_play = Image('images/nav/open/google_play.jpg')
+open_okay = Image('images/nav/open/open_okay.jpg')
+google_close = Image('images/nav/open/google_close.jpg')
+
 # Home
 battle = Image('images/nav/home/battle.jpg')
+reload_image = Image('images/nav/autos/reload.jpg')
 
 # Attack
 find_a_match = Image('images/nav/attack/find_a_match.jpg')
@@ -28,6 +37,10 @@ attack_next = Image('images/nav/attack/attack_next.jpg')
 attack_end_battle = Image('images/nav/attack/end_battle.jpg')
 surrender = Image('images/nav/attack/surrender.jpg')
 surrender_okay = Image('images/nav/attack/surrender_okay.jpg')
+pancakes = Image(['images/attack/special/pancakes.jpg'])
+box_room = Image('images/attack/special/box_room.jpg', confidence=0.9)
+claim_reward = Image('images/attack/special/claim_reward.jpg')
+continue_image = Image('images/attack/special/continue.jpg')
 return_home = Image('images/nav/attack/return_home.jpg')
 saved_recipe_off = Image('images/nav/attack/saved_recipes_off.jpg')
 saved_recipe_on = Image('images/nav/attack/saved_recipes_on.jpg')
@@ -47,6 +60,9 @@ attack_b_okay = Image('images/nav/attack_b/end_battle_okay.jpg')
 attack_b_return_home = Image('images/nav/attack_b/attack_b_return_home.jpg')
 two_stars = Image(['images/nav/attack_b/two_stars.jpg', 'images/nav/attack_b/two_stars_2.jpg'])
 battle_begins_in = Image(['images/attack_builder/battle_begins_in.jpg'])
+machine_activate = Image('images/attack_builder/special/machine_activate.jpg')
+chopper_activate = Image('images/attack_builder/special/chopper_activate.jpg')
+one_times = Image('images/attack_builder/special/one_times.jpg')
 
 # Attack_b elixir cart
 directory = os.path.join(BASE_DIR, 'images', 'resources', 'elixir_cart')
@@ -59,6 +75,7 @@ elixir_cart_cross = Image('images/resources/elixir_cart_cross.jpg')
 chat_open = Image('images/nav/chat/chat_open.jpg')
 chat_close = Image('images/nav/chat/chat_close.jpg')
 challenge_button = Image('images/nav/chat/challenge_button.jpg')
+clan_message = Image('images/nav/chat/clan_message.jpg')
 donate = Image('images/nav/chat/donate.jpg')
 donation_resource = Image('images/nav/chat/donation_resource.jpg')
 
@@ -70,14 +87,18 @@ army_upgrades = Image('images/nav/build_panel/army_upgrades.jpg')
 lab_icon = Image(['images/nav/build_panel/lab_icon.jpg', 'images/nav/build_panel/lab_icon_b.jpg'])
 lab_icon_1 = Image('images/nav/build_panel/lab_icon_1.jpg')
 
+
 # Settings
 settings_close = Image('images/nav/settings/settings_close.jpg')
 switch_button = Image('images/nav/settings/switch_button.jpg')
 switch_panel_close = Image('images/nav/settings/switch_panel_close.jpg')
+my_profile_on = Image('images/nav/settings/my_profile_on.jpg')
+settings_off = Image('images/nav/settings/settings_off.jpg')
 
 # War
 clan_war = Image('images/war/clan_war.jpg')
 no_war = Image('images/war/no_war.jpg')
+attack_needed = Image(['images/war/attack_needed.jpg'])
 
 # Builder Base
 boat = Image(['images/nav/builder_base/boat.jpg', 'images/nav/builder_base/boat_2.jpg'], scalable=True)
@@ -85,10 +106,10 @@ boat_back = Image('images/nav/builder_base/boat_back.jpg', scalable=True)
 
 # Build
 buildings = create_image_group("build")
-
+suggested_upgrades = Image('images/build/special/suggested_upgrades.jpg')
 building_confirm = Image([
     'images/build/special/confirm_gold.jpg', 'images/build/special/confirm_elixir.jpg', 'images/build/special/confirm_dark.jpg',
-    'images/build/special/confirm_gold_b.jpg',
+    'images/build/special/confirm_gold_1.jpg', 'images/build/special/confirm_elixir_1.jpg'
 ],
     0.85)
 
@@ -96,14 +117,6 @@ upgrade = Image('images/build/special/upgrade.jpg', scalable=True)
 
 wall_confirm_gold = Image('images/build/special/wall_confirm_gold.jpg')
 wall_confirm_elixir = Image('images/build/special/wall_confirm_elixir.jpg')
-
-def get_building(name):
-    if name in ["wall_g", "wall_e"]: name = "wall"
-    for building in buildings:
-        if building.name == name:
-            return building
-    print(f"get_building: no image named '{name}'")
-    return None
 
 # Tidy
 trees = create_image_group("trees", scalable=True, confidence=0.75)

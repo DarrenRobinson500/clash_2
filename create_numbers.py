@@ -1,4 +1,5 @@
 from image import *
+from logic_read import *
 
 def get_time():
     clash_icon.click()
@@ -28,6 +29,10 @@ def create_number(filename, x):
         cv2.waitKey(6000)
         cv2.destroyAllWindows()
 
-# filename = "5"
+# filename = "9"
 # get_gold(3, filename)
-# create_number(filename, 112)
+# create_number(filename, 85)
+
+clash_icon.click()
+result = to_int(Read("dark", template_dir="resources", anchor=anchor, region=(1020, 120, 120, 25), confidence=0.75, fixed_region=True, black_and_white=True, white_threshold=110)(), 0)
+print(result)

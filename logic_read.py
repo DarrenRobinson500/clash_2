@@ -367,9 +367,6 @@ def time_from_now(text):
 
 
 def friendly_time_from_now(text):
-    """When a builder-time reading finishes, e.g. '19:44', '00:51 tomorrow'
-    or '07:42 on Oct 18'. Accepts the reading ('4H2M') or a datetime.
-    Returns None if the reading can't be parsed."""
     when = text if isinstance(text, datetime) else time_from_now(text)
     if when is None:
         return None
@@ -378,5 +375,5 @@ def friendly_time_from_now(text):
     if days == 0:
         return clock
     if days == 1:
-        return f"{clock} tomorrow"
-    return f"{clock} on {when.strftime('%b')} {when.day}"
+        return f"{clock} tom"
+    return f"{clock} {when.strftime('%b')} {when.day}"

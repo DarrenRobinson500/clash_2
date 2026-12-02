@@ -151,6 +151,17 @@ class Image:
             return None
         return (round(anchor_position[0] + offset[0]), round(anchor_position[1] + offset[1]), size[0], size[1])
 
+    def find_rel(self, confidence=None, region=full_screen_region):
+        """Like find(), but returns (dx, dy) relative to the anchor instead of absolute screen coords."""
+        from image import anchor
+        position = self.find(confidence=confidence, region=region)
+        if not position:
+            return None
+        anchor_position = anchor.find()
+        if not anchor_position:
+            return None
+        return (position[0] - anchor_position[0], position[1] - anchor_position[1])
+
     def find_near_anchor(self, offset, size, confidence=None):
         return self.find(confidence=confidence, region=(offset[0], offset[1], size[0], size[1]))
 
@@ -174,7 +185,7 @@ class Image:
         screen_gray = cv2.cvtColor(np.array(screenshot), cv2.COLOR_RGB2GRAY)
         # screenshot() returns physical pixels; region and moveTo use logical pixels.
         # Divide matched positions by this factor to stay in logical space.
-        dpi_scale = screenshot.width / (region[2] - region[0])
+        dpi_scale = screenshot.width / region[2]
 
         if _current_scale is not None:
             match = self._best_match_at_scale(screen_gray, _current_scale, confidence)
@@ -222,7 +233,7 @@ class Image:
         try:
             screenshot = pyautogui.screenshot(region=region)
             screen_gray = cv2.cvtColor(np.array(screenshot), cv2.COLOR_RGB2GRAY)
-            dpi_scale = screenshot.width / (region[2] - region[0])
+            dpi_scale = screenshot.width / region[2]
         except Exception:
             return None
 
@@ -267,7 +278,7 @@ class Image:
         screenshot = pyautogui.screenshot(region=region)
         screen_gray = cv2.cvtColor(np.array(screenshot), cv2.COLOR_RGB2GRAY)
         # screenshot() returns physical pixels; region and moveTo use logical pixels.
-        dpi_scale = screenshot.width / (region[2] - region[0])
+        dpi_scale = screenshot.width / region[2]
 
         if not self.scalable:
             scale = 1.0

@@ -8,6 +8,8 @@
 # from utilities import
 from build_strings import *
 from warning import *
+from build import *
+import remote
 
 def tidy():
     for account in Accounts:
@@ -46,59 +48,48 @@ def remove_trees():
             count += 1
 
 
-def read_time_2(base_no):
-    if base_no == 0:
-        base = home
-        panel_1 = build_panel
-        panel_2 = lab_panel
-    else:
-        base = home_1
-        panel_1 = build_panel_1
-        panel_2 = lab_panel_1
-
-    build_time, research_time = can_build_2(base)
-    if not build_time:
-        go(panel_1)
-        time.sleep(0.2)
-        build_time = Read("builder_time", anchor=anchor, region=(1100, 77, 60, 25), confidence=0.75, fixed_region=True, black_and_white=True)()
-    if not research_time:
-        go(panel_2)
-        time.sleep(0.2)
-        research_time = Read("builder_time", anchor=anchor, region=(1100, 77, 60, 25), confidence=0.75, fixed_region=True, black_and_white=True)()
-    go(base)
-    return build_time, research_time
-
-def can_build_2(base):
-    go(base)
-    count_string = Read("builder_count", anchor=anchor, region=(1065, 544, 100, 42), confidence=0.85, fixed_region=True)()
-    icon_string = Read("builder_icon", anchor=anchor, region=(1065, 544, 100, 42), confidence=0.92, fixed_region=True)()
-    # print("Can build 2:", count_string, icon_string)
-    if not count_string or not icon_string: return False, False
-    can_build, can_research = False, False
-    if count_string[0] != "0" and icon_string[0] != "g": can_build = "Ready"
-    if count_string[2] == 1 and count_string[3] == 1: can_research = "Ready"
-    return can_build, can_research
+# read_time_2 now lives in logic_account (shared with the control panel)
 
 def status_cycle(collect_resources=True):
+    # for account in [sinner]:
     for account in Accounts:
+        remote.checkpoint()  # a Wait pressed on the website pauses here
+        remote.report(activity=f"Scanning ({account.name})", force=True)
         account.switch()
         for base_no in [0, 1]:
             build_time, research_time = read_time_2(base_no)
-            account.next_build_time[base_no] = time_from_now(build_time)
-            account.next_research_time[base_no] = time_from_now(research_time)
+            account.next_build_time[base_no] = builder_time(build_time)
+            account.next_research_time[base_no] = builder_time(research_time)
 
             if base_no == 0:
-                can_build, count = can_build_2(home)[0], 0
-                while can_build and count < 5:
-                    account.build()
-                    can_build = can_build_2(home)[0]
+                count = 0
+                while count < 5:
+                    if account.build():
+                        build_time, research_time = read_time_2(base_no)
+                        account.next_build_time[base_no] = builder_time(build_time)
+                        account.next_research_time[base_no] = builder_time(research_time)
+                    else:
+                        count += 10
+                    count += 1
+
+            if base_no == 1:
+                count = 0
+                while count < 2:
+                    if account.build_b():
+                        build_time, research_time = read_time_2(base_no)
+                        account.next_build_time[base_no] = builder_time(build_time)
+                        account.next_research_time[base_no] = builder_time(research_time)
+                    else:
+                        count += 10
                     count += 1
 
             account.read_resources(base_no)
-
             if base_no == 0:
-                if attacks_needed.find():
-                    Warning(f"Attacks needed: {account}")
+                account.set_war_attack_needed()
+
+            # if base_no == 0:
+            #     if attacks_needed.find():
+            #         Warning(f"Attacks needed: {account}")
 
             if collect_resources:
                 get_resources(base_no)
@@ -143,12 +134,14 @@ def get_war_status():
     go(home)
 
 def main_loop():
+    if not clash_icon.find():
+        logic_nav._current_loc = not_open_1
     get_current_account(force=True)
     status_cycle(collect_resources=False)
     tidied = False
     while True:
         print()
-        account, base = status_by_next_build()
+        account, base = status_by_next_build(0.8)
         if account:
             print(f"Next: {account} base: {base}")
 
@@ -159,6 +152,7 @@ def main_loop():
             if base == 2:
                 account.attack_builder_5()
                 account.attack_builder_5()
+            remote.checkpoint()  # a Wait pressed on the website pauses here
 
         sinner.donate()
         if not account:
@@ -166,24 +160,40 @@ def main_loop():
                 tidy()
                 tidied = True
             else:
-                wait(10)
+                time_to_wait = minutes_to_next_build()
+                print("Minutes to next build:", time_to_wait if time_to_wait is not None else "unknown")
+                # No known times at all: wait the minimum, then status_cycle re-reads them
+                time_to_wait = max(int(time_to_wait or 0), 10)
+                if time_to_wait > 20:
+                    print("Closing clash")
+                    clash_close()
+                    wait(time_to_wait, commands=True)
+                    print("Opening clash")
+                    clash_open()
+                else:
+                    wait(time_to_wait, commands=True)
         status_cycle()
 
+# sinner.set_build_list([b_new_th])
+# sinner.build()
 
-heroes = ["king", "queen", "minion", "warden", "champ", "duke"]
-# heroes = ['duke']
-# ragnar.walls = True
-sinner.walls = True
+ragnar.set_build_list([b_heroes, b_squad, b_big_defence, b_defence])
+daz.set_build_list([b_heroes, b_squad, b_big_defence, b_defence])
+daz.set_build_b_list([b_heroes, b_big_defence, b_defence])
+sinner.set_build_list([b_squad, b_big_defence, b_storage, b_defence])
+sinner.set_build_b_list([b_resources])
 
-for x in [ragnar, daz, sinner]:
-    x.set_build_list(heroes)
+
+
+# google_icon.click()
+# print(box_room._best_match_debug())
+
+# wait(60)
+# ragnar.attack()
+
+# build_time, research_time = read_time_2(0)
+# print(build_time, research_time)
+# print(can_build_2(home))
 
 main_loop()
-# status_cycle(collect_resources=False)
-
-# mouse_tracker()
-
-# account = sinner
-# account.read_resources(0)
-# print(account.status_line(0))
-# print(account.resource_string_2(0))
+# daz.build_b()

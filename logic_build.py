@@ -7,10 +7,9 @@ def build_panel_up():
     time.sleep(0.5)
 
 def build_panel_up_half():
-    a = (1000, 500)
-    b = (1000, 400)
-    drag(a, b, dur=1)
-    time.sleep(0.5)
+    result = suggested_upgrades.find_rel()
+    if result:
+        drag(result, (1008, 90), dur=1)
 
 def build_panel_dowb():
     a = (1000, 600)
@@ -18,15 +17,15 @@ def build_panel_dowb():
     for x in range(4):
         drag(a, b, dur=0.5)
 
-def click_building(building_name, base):
-    if building_name in ["wall_g", "wall_e"]: building_name = "wall"
-    image = get_building(building_name)
-    if base == 1: go(build_panel)
-    elif base == 2: go(build_panel_2)
+def click_building(image, base):
+    if base == 0: go(build_panel)
+    elif base == 1: go(build_panel_1)
     else: return
-    found, count = image.find(), 0
     build_panel_up_half()
+    found, count = image.find(), 0
+    print("Click building:", found, count)
     while not found and count < 4:
+        print("Lifting panel up")
         build_panel_up()
         found = image.find()
         count += 1
