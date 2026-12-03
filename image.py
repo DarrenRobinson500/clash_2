@@ -52,6 +52,8 @@ use = Image('images/nav/attack/use.jpg')
 activate = Image('images/nav/attack/activate.jpg')
 boost_elixir = Image('images/nav/attack/boost_elixir.jpg')
 attacks_needed = Image(['images/attack/special/two_attacks.jpg', 'images/attack/special/one_attack.jpg'])
+request_donation = Image('images/nav/attack/request_donation.jpg')
+donation_send = Image('images/nav/attack/donation_send.jpg')
 
 # Attack_b
 attack_b_find = Image('images/nav/attack_b/attack_b_find.jpg')

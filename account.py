@@ -24,3 +24,11 @@ sinner.dark_max = [430000, 0]
 
 # ragnar.build_type = 1
 
+
+def war_prep():
+    # Also run by the website's War button (actions.py)
+    for account in [ragnar, daz, sinner]:
+        account.war_prep()
+    sinner.donate()
+    daz.donate()
+

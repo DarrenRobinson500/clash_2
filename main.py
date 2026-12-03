@@ -166,6 +166,8 @@ def donate_watch(minutes):
 
     sinner.donate_watch(minutes, keep_going=keep_going)
 
+# war_prep() now lives in account.py (the website's War button runs it too)
+
 def main_loop():
     if not clash_icon.find():
         logic_nav._current_loc = not_open_1
@@ -235,7 +237,8 @@ sinner.set_build_b_list([b_resources])
 # print(can_build_2(home))
 
 main_loop()
-sinner.donate_watch(3)
+# sinner.donate_watch(3)
 
-
+# mouse_tracker()
+war_prep()
 # daz.build_b()

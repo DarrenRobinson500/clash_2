@@ -35,6 +35,11 @@ def _wait():
     return f"Waiting {WAIT_MINUTES} more minutes"
 
 
+def _war_prep():
+    from account import war_prep
+    war_prep()
+
+
 ACTIONS = {
     # Per-account
     'switch':          ("Switch to",       "Switch",  "Switch",  True, lambda a: a.switch()),
@@ -46,6 +51,7 @@ ACTIONS = {
     # Global
     'read_all':        ("Read status (all)", None,    None,      False, _read_all),
     'detect_location': ("Detect location",   None,    None,      False, _detect_location),
+    'war_prep':        ("War",               None,    None,      False, _war_prep),
     # Shown by the site as its own button in the Bot box, not with the others
     'wait':            (f"Wait {WAIT_MINUTES} min", "Wait", "Bot", False, _wait),
 }

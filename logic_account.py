@@ -118,6 +118,27 @@ def get_goblins():
         time.sleep(0.3)
         boost_elixir.click()
 
+def get_army(number):
+    go(saved_recipe)
+    time.sleep(0.3)
+    if number == 1:
+        click_at(1029, 217)
+    else:
+        click_at(1029, 425)
+
+    if army_okay.find():
+        army_okay.click()
+    if army_okay.find():
+        army_okay.click()
+
+    time.sleep(0.3)
+    request_donation.click()
+    time.sleep(0.3)
+    if donation_send.find(): donation_send.click()
+
+    # go(home)
+
+
 
 class Account:
     def __init__(self, name, identifier_icon, switch_icon, army=None, army_builder=None, resources=None, resources_max=None, build_type=0, attack_limit=0):
@@ -236,6 +257,10 @@ class Account:
             self.war_attack_needed = True
         else:
             self.war_attack_needed = False
+
+    def war_prep(self):
+        self.switch()
+        get_army(2)
 
     def switch(self):
         global _current_account
