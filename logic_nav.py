@@ -238,21 +238,6 @@ def detect_loc():
     print("Location: no loc matched the screen")
     return None
 
-def run_action(action):
-    # Run one path step directly (as go() does for each step), then confirm
-    # where we ended up. Falls back to a single detect_loc() rather than
-    # current_loc()'s retry loop if the expected destination doesn't appear.
-    global _current_loc
-    print(f"Running path: {action} -> {', '.join(str(d) for d in action.dests)}")
-    action()
-    if not action.dests:
-        return detect_loc()
-    _current_loc = action.dests[0]
-    time.sleep(0.3)
-    if wait_for(_current_loc):
-        return _current_loc
-    return detect_loc()
-
 def current_loc():
     global _current_loc
     if _current_loc and _current_loc.find():

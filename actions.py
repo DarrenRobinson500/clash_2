@@ -36,7 +36,7 @@ def _wait():
 
 
 ACTIONS = {
-    # Per-account (same as the control panel's buttons)
+    # Per-account
     'switch':          ("Switch to",       "Switch",  "Switch",  True, lambda a: a.switch()),
     'read_status':     ("Read status",     "Read",    "Status",  True, lambda a: a.read_status()),
     'attack':          ("Home attack",     "Home",    "Attack",  True, lambda a: a.attack()),

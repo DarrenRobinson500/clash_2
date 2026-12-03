@@ -116,56 +116,40 @@ def take_extra_wait():
     extra, _extra_wait = _extra_wait, 0
     return extra
 
-def wait(minutes, show_dur=True, controls=None, commands=False):
-    # controls: show the control panel while waiting (defaults to show_dur, so
-    # the short silent waits in current_loc don't flash a window up).
+def wait(minutes, show_dur=True, commands=False):
     # commands: run actions queued on the website. Only for idle waits (main
     # loop) — other waits happen part-way through a job (mid-attack, lost
     # recovery), where starting something else would break that job.
-    if controls is None: controls = show_dur
-    panel = None
-    if controls:
-        from control_panel import open_panel
-        panel = open_panel(minutes)
     start = datetime.now()
     end = start + timedelta(minutes=minutes)
     progress = ""
-    try:
-        last_print = None
-        while datetime.now() < end:
-            keep_awake()
-            m = (datetime.now() - start).seconds
-            if show_dur and m // 10 != last_print:
-                last_print = m // 10
-                progress = f"Waiting {m/60:.1f} / {minutes} minutes ({m/60/minutes:.0%})"
-                sys.stdout.write(f"\r{progress}")
-                sys.stdout.flush()
-            if show_dur:
-                # Status report (throttled to once a minute) and commands queued on
-                # the website. All no-ops if remote.json isn't configured.
-                import remote
-                remote.report(activity=progress or f"Waiting {minutes} minutes")
-            if commands:
-                import remote
-                remote.poll_commands()
-                remote.run_next_command(runner=panel.run_action if panel else None)
-                extra = take_extra_wait()
-                if extra:
-                    minutes += extra
-                    end += timedelta(minutes=extra)
-                    last_print = None  # show the new total straight away
-                    print(f"\nWait extended by {extra} minutes (now {minutes} minutes)")
-            if panel:
-                panel.set_status(progress or f"Waiting {minutes} minutes")
-                panel.run_pending()
-                panel.update()
-                time.sleep(0.1)
-            else:
-                time.sleep(10)
-    finally:
-        if panel:
-            from control_panel import close_panel
-            close_panel(panel)
+    last_print = None
+    while datetime.now() < end:
+        keep_awake()
+        m = (datetime.now() - start).seconds
+        if show_dur and m // 10 != last_print:
+            last_print = m // 10
+            progress = f"Waiting {m/60:.1f} / {minutes} minutes ({m/60/minutes:.0%})"
+            sys.stdout.write(f"\r{progress}")
+            sys.stdout.flush()
+        if show_dur:
+            # Status report (throttled to once a minute) and commands queued on
+            # the website. All no-ops if remote.json isn't configured.
+            import remote
+            remote.report(activity=progress or f"Waiting {minutes} minutes")
+        if commands:
+            import remote
+            remote.poll_commands()
+            remote.run_next_command()
+            extra = take_extra_wait()
+            if extra:
+                minutes += extra
+                end += timedelta(minutes=extra)
+                last_print = None  # show the new total straight away
+                print(f"\nWait extended by {extra} minutes (now {minutes} minutes)")
+        # Short sleeps while taking commands, so a claimed one starts promptly
+        remaining = (end - datetime.now()).total_seconds()
+        time.sleep(max(0, min(1 if commands else 10, remaining)))
 
     if show_dur:
         # Overwrite the progress line, padding to blank out any leftover characters

@@ -9,7 +9,7 @@
 # With neither set, every call here is a no-op.
 #
 # Network calls happen on background threads so a slow or unreachable server
-# never stalls the bot or the control panel. Anything that reads bot state, or
+# never stalls the bot. Anything that reads bot state, or
 # runs an action, happens on the calling (main) thread. Failures are reported
 # once and then retried after a back-off, rather than printing every minute.
 import json
@@ -116,7 +116,8 @@ def _build_payload(activity):
 
 def _send_report(payload):
     try:
-        _post('/api/status/', payload)
+        reply = _post('/api/status/', payload)
+        _store_settings(reply)
         _succeeded()
     except (urllib.error.URLError, OSError, ValueError) as e:
         _failed("report", e)
@@ -141,6 +142,37 @@ def report(activity=None, force=False):
         return
     _last_report = time.time()
     threading.Thread(target=_send_report, args=(payload,), daemon=True).start()
+
+
+# ---- Settings (toggles on the site) ----
+# They come back in every report reply, and fetch_settings() gets them on
+# demand. If the site can't be reached, the last known values are kept.
+
+_settings = {}
+
+
+def _store_settings(reply):
+    global _settings
+    settings = reply.get('settings') if isinstance(reply, dict) else None
+    if isinstance(settings, dict):
+        _settings = settings
+
+
+def fetch_settings():
+    """Fetch the settings now (synchronously). Keeps the last known values on failure."""
+    if not _available():
+        return _settings
+    try:
+        _store_settings(_post('/api/settings/', {}))
+        _succeeded()
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        _failed("fetching settings", e)
+    return _settings
+
+
+def setting(key, default=None):
+    """Last known value of a site setting (see fetch_settings)."""
+    return _settings.get(key, default)
 
 
 # ---- Stage 2: commands ----
@@ -187,8 +219,8 @@ def _send_result(command_id, ok, message):
 
 
 class busy:
-    """`with remote.busy():` around any action (panel buttons use it too) so a
-    wait() inside that action doesn't start a website command mid-way."""
+    """`with remote.busy():` around any action, so a wait() inside that
+    action doesn't start a website command mid-way."""
     def __enter__(self):
         global _running
         self._was_running = _running
@@ -199,19 +231,16 @@ class busy:
         _running = self._was_running
 
 
-def run_next_command(runner=None):
+def run_next_command():
     """Run one claimed command, if any, on the calling (main) thread.
-
-    runner(fn, label) runs the action; the control panel passes its own so it
-    hides while the action runs. Returns True if a command was run.
-    """
+    Returns True if a command was run."""
     if _running:
         return False
     try:
         command = _commands.get_nowait()
     except queue.Empty:
         return False
-    _run(command, runner)
+    _run(command)
     return True
 
 
@@ -240,7 +269,7 @@ def checkpoint():
         wait(extra, commands=True)
 
 
-def _run(command, runner=None):
+def _run(command):
     import actions
     command_id = command.get('id')
     try:
@@ -253,7 +282,7 @@ def _run(command, runner=None):
     print(f"\nRemote command: {label}")
     try:
         with busy():
-            result = runner(fn, label) if runner else fn()
+            result = fn()
         ok, message = True, str(result) if isinstance(result, str) else "Done"
     except Exception as e:
         traceback.print_exc()

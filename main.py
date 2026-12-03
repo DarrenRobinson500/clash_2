@@ -48,7 +48,7 @@ def remove_trees():
             count += 1
 
 
-# read_time_2 now lives in logic_account (shared with the control panel)
+# read_time_2 now lives in logic_account (Account.read_status uses it too)
 
 def status_cycle(collect_resources=True):
     # for account in [sinner]:
@@ -133,13 +133,48 @@ def get_war_status():
     warnings[0].text = status
     go(home)
 
+def move_app():
+    if google_llama.find():
+        google_llama.click()
+        time.sleep(0.3)
+        if google_minimise.find():
+            google_minimise.click()
+            time.sleep(0.3)
+    result = anchor.find()
+    try:
+        x1, y1 = result
+        pyautogui.moveTo(x1 + 200, y1)
+        pyautogui.dragTo(930, 10, duration=0.3, button='left')
+    except:
+        pass
+
+def donate_watch(minutes):
+    end = datetime.now() + timedelta(minutes=minutes)
+    print(f"Donate watch for {minutes} minutes")
+    remote.report(activity=f"Donate watch ({minutes} min)", force=True)
+
+    def keep_going():
+        # Called each pass of sinner's chat loop: a throttled report keeps the
+        # site current (its reply refreshes the settings), and turning the
+        # toggle off on the site ends the watch early.
+        left = max(0, (end - datetime.now()).total_seconds() / 60)
+        remote.report(activity=f"Donate watch ({left:.0f} min left)")
+        if not remote.setting('donate_watch', False):
+            print("Donate watch turned off on the website")
+            return False
+        return True
+
+    sinner.donate_watch(minutes, keep_going=keep_going)
+
 def main_loop():
     if not clash_icon.find():
         logic_nav._current_loc = not_open_1
+
     get_current_account(force=True)
     status_cycle(collect_resources=False)
     tidied = False
     while True:
+        move_app()
         print()
         account, base = status_by_next_build(0.8)
         if account:
@@ -164,7 +199,11 @@ def main_loop():
                 print("Minutes to next build:", time_to_wait if time_to_wait is not None else "unknown")
                 # No known times at all: wait the minimum, then status_cycle re-reads them
                 time_to_wait = max(int(time_to_wait or 0), 10)
-                if time_to_wait > 20:
+                remote.fetch_settings()
+                if remote.setting('donate_watch', False):
+                    # "Donate watch" toggle on the website: spend the wait donating
+                    donate_watch(time_to_wait)
+                elif time_to_wait > 20:
                     print("Closing clash")
                     clash_close()
                     wait(time_to_wait, commands=True)
@@ -196,4 +235,7 @@ sinner.set_build_b_list([b_resources])
 # print(can_build_2(home))
 
 main_loop()
+sinner.donate_watch(3)
+
+
 # daz.build_b()

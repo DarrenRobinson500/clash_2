@@ -105,6 +105,7 @@ lab_panel = Loc(army_upgrades, name="lab_panel", order=3)
 settings = Loc("settings", name="settings", order=3)
 switch_panel = Loc('switch_panel', name="settings", order=3)
 my_profile = Loc(my_profile_on, name="my_profile", order=3)
+l_chat_groups = Loc(chat_groups, name="chat groups", order=3)
 
 # Builder base
 home_1 = Loc(home_1_icon, name="builder_base", order=4)
@@ -148,6 +149,8 @@ path(settings, switch_panel, switch_button.click, switch_button.click)
 path(my_profile, settings, settings_off.click)
 path(home, home_1, go_builder_base, go_to_main)
 path(home_1, build_panel_1, build_image.click, build_panel_close.click)
+
+path(l_chat_groups, chat, normal_chat.click)
 
 # Attack
 path(home, attack_1, lambda: click_at(45, 640), lambda: click_at(750, 640))

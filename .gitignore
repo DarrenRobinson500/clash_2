@@ -3,3 +3,4 @@ remote.json
 .venv/
 __pycache__/
 *.pyc
+control_panel.json

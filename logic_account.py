@@ -528,6 +528,37 @@ class Account:
             elixir_cart_cross.click()
         move(-300, 300)
 
+    def donate_watch(self, minutes, keep_going=None):
+        # keep_going: optional callable checked each pass; returning False stops early
+        self.switch()
+        start = datetime.now()
+        end = start + timedelta(minutes=minutes)
+        go(chat)
+        while datetime.now() < end:
+            if keep_going and not keep_going(): break
+            if chat_groups.find(): normal_chat.click()
+            check_autos()
+            count = 0
+            if donate.find():
+                while donate.find() and count < 4:
+                    donate.click()
+                    time.sleep(0.5)
+                    for z in range(4):
+                        if donation_resource.find():
+                            for x in [log_thrower, dragon, baby_dragon, electro, balloon, rocket_balloon, dragon_rider,
+                                      healer, root_rider, super_barb, wizard, archer, miner, rage, minion, lightning,
+                                      freeze, haste, invisibility, overgrowth, poison, ice_golam, stone_slammer, blimp,
+                                      wall_wrecker, bowler, goblin, headhunter, bat, barb, giant, bomber]:
+                                x.donate_click()
+                                # time.sleep(1.5)
+                        if z < 3 and donation_resource.find():
+                            a = (800, 300)
+                            b = (400, 300)
+                            drag(a, b)
+                            time.sleep(1)
+                    count += 1
+            time.sleep(0.5)
+
     def donate(self, task=None):
         self.switch()  # no-ops if self is already the active account
         go(chat)

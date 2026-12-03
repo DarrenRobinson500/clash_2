@@ -24,6 +24,8 @@ google_clash = Image('images/nav/open/google_clash.jpg')
 google_play = Image('images/nav/open/google_play.jpg')
 open_okay = Image('images/nav/open/open_okay.jpg')
 google_close = Image('images/nav/open/google_close.jpg')
+google_llama = Image('images/nav/open/google_llama.jpg')
+google_minimise = Image('images/nav/open/google_minimise.jpg')
 
 # Home
 battle = Image('images/nav/home/battle.jpg')
@@ -78,6 +80,8 @@ challenge_button = Image('images/nav/chat/challenge_button.jpg')
 clan_message = Image('images/nav/chat/clan_message.jpg')
 donate = Image('images/nav/chat/donate.jpg')
 donation_resource = Image('images/nav/chat/donation_resource.jpg')
+chat_groups = Image('images/nav/chat/chat_groups.jpg')
+normal_chat = Image('images/nav/chat/normal_chat.jpg')
 
 # Build panel
 build_image = Image('images/nav/build_panel/build_image.jpg')
